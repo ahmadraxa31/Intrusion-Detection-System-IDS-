@@ -4,11 +4,10 @@ import time
 import sys
 import os
 
-# --- Configuration ---
-INTERFACE = "Wi-Fi" # !!! CHANGE THIS to your network interface name (e.g., 'en0', 'wlan0', 'Ethernet')
-PORT_SWEEP_THRESHOLD = 5 # Number of unique ports to consider it a sweep
+#Configuration
+INTERFACE = "Wi-Fi" # !!! CHANGE THIS to your network interface name
+PORT_SWEEP_THRESHOLD = 5 
 
-# --- Detection State Tracking ---
 # Tracks unique ports hit by a source IP within a short window
 ip_port_counts = defaultdict(lambda: {'ports': set(), 'last_seen': time.time()})
 
@@ -16,10 +15,9 @@ class SimpleIDS:
     def __init__(self, interface, threshold):
         self.interface = interface
         self.threshold = threshold
-        print(f"[*] Simple IDS starting on interface: {self.interface}")
-        print(f"[*] Port Sweep Threshold set to: {self.threshold} unique ports")
+        print(f"Simple IDS starting on interface: {self.interface}")
+        print(f"Port Sweep Threshold set to: {self.threshold} unique ports")
         
-        # Optionally, set Scapy logging to minimum (to suppress warnings)
         import logging
         logging.getLogger("scapy.runtime").setLevel(logging.ERROR)
 
@@ -30,13 +28,10 @@ class SimpleIDS:
         if packet.haslayer(IP) and packet.haslayer(TCP):
             self.detect_port_sweep(packet)
             
-        # 2. Plaintext Credential Detection Rule (Simple Signature)
+        # 2. Plaintext Credential Detection Rule
         if packet.haslayer(Raw):
             self.detect_plaintext_creds(packet)
             
-        # Add more detection functions here (e.g., SYN Flood, unusual flags)
-
-
     def detect_port_sweep(self, packet):
         """Tracks connection attempts to detect a simple port scan."""
         src_ip = packet[IP].src
@@ -44,11 +39,10 @@ class SimpleIDS:
 
         current_time = time.time()
         
-        # Cleanup old entries (simple timeout logic - adapt as needed)
         if current_time - self.ip_port_counts[src_ip]['last_seen'] > 60:
             self.ip_port_counts[src_ip] = {'ports': set(), 'last_seen': current_time}
 
-        # Update and check for sweep
+        #Update and check for sweep
         self.ip_port_counts[src_ip]['ports'].add(dst_port)
         self.ip_port_counts[src_ip]['last_seen'] = current_time
 
@@ -66,7 +60,6 @@ class SimpleIDS:
     def detect_plaintext_creds(self, packet):
         """Searches for common login keywords in unencrypted traffic payloads."""
         
-        # Note: This is a simple, signature-based check that only works for unencrypted traffic
         payload = str(packet[Raw].load).lower()
         keywords = ["password=", "user=", "login=", "pass="]
         
@@ -75,7 +68,7 @@ class SimpleIDS:
                 print("*" * 50)
                 print(f"[!!! HIGH ALERT: PLAINTEXT CREDENTIALS FOUND !!!]")
                 print(f"Source: {packet[IP].src} -> Dest: {packet[IP].dst}")
-                # Print a snippet of the suspected payload
+                #Print a snippet of the suspected payload
                 print(f"Snippet: {payload[:250]}") 
                 print("*" * 50)
                 break
@@ -92,7 +85,6 @@ class SimpleIDS:
 
 
 if __name__ == "__main__":
-    # Ensure the interface is configured before running
     if INTERFACE == "eth0":
         print("[WARNING] Remember to change 'INTERFACE' variable in ids_monitor.py!")
 
